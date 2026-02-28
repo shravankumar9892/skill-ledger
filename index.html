@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Skill Ledger" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>Skill Ledger</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0a0a0f;
+      --surface: #0f172a;
+      --border: #1e293b;
+      --border2: #334155;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --muted2: #94a3b8;
+      --purple: #a78bfa;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --amber: #f59e0b;
+      --font: 'DM Mono', 'Courier New', monospace;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
+    #root { height: 100%; display: flex; flex-direction: column; }
+
+    /* ── Scrollable content area ── */
+    .page { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 16px calc(80px + var(--safe-bottom)); padding-top: calc(16px + var(--safe-top)); }
+
+    /* ── Bottom nav bar ── */
+    .bottom-nav {
+      display: flex; background: #080d18;
+      border-top: 1px solid var(--border);
+      padding-bottom: var(--safe-bottom);
+      flex-shrink: 0;
+    }
+    .nav-item {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 4px; padding: 10px 0;
+      border: none; background: none; color: var(--muted); cursor: pointer;
+      font-family: var(--font); font-size: 9px; letter-spacing: 1px; text-transform: uppercase;
+      transition: color 0.2s; -webkit-tap-highlight-color: transparent;
+    }
+    .nav-item.active { color: var(--purple); }
+    .nav-icon { font-size: 20px; line-height: 1; }
+
+    /* ── Header ── */
+    .app-header { text-align: center; padding: 8px 0 20px; }
+    .app-title {
+      font-size: clamp(26px, 8vw, 40px); font-weight: 900; letter-spacing: -2px;
+      background: linear-gradient(135deg, #a78bfa, #38bdf8, #34d399);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .app-sub { color: var(--muted); font-size: 10px; margin-top: 4px; letter-spacing: 2px; text-transform: uppercase; }
+
+    /* ── Cards ── */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 12px; }
+    .skill-card {
+      background: var(--surface); border-radius: 16px; padding: 16px;
+      margin-bottom: 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+
+    /* ── Buttons ── */
+    .btn { display: inline-block; padding: 10px 16px; border-radius: 10px; border: none; cursor: pointer; font-family: var(--font); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; transition: all 0.15s; -webkit-tap-highlight-color: transparent; }
+    .btn-ghost { background: rgba(167,139,250,0.12); color: var(--purple); border: 1px solid rgba(167,139,250,0.25); }
+    .btn-blue  { background: rgba(56,189,248,0.12); color: var(--blue); border: 1px solid rgba(56,189,248,0.25); }
+    .btn-green { background: rgba(52,211,153,0.12); color: var(--green); border: 1px solid rgba(52,211,153,0.25); }
+    .btn-amber { background: rgba(245,158,11,0.12); color: var(--amber); border: 1px solid rgba(245,158,11,0.25); }
+    .btn-muted { background: rgba(100,116,139,0.12); color: var(--muted); border: 1px solid rgba(100,116,139,0.25); }
+    .btn-primary { background: linear-gradient(135deg, #7c3aed, #2563eb); color: #fff; border: none; padding: 13px 24px; font-weight: 700; font-size: 12px; border-radius: 12px; width: 100%; margin-bottom: 10px; }
+    .btn-upgrade { background: linear-gradient(135deg, #0f766e, #0369a1); color: #fff; border: none; padding: 13px 24px; font-weight: 700; font-size: 12px; border-radius: 12px; width: 100%; margin-bottom: 10px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-full { width: 100%; justify-content: center; display: flex; }
+
+    /* ── Inputs ── */
+    input, textarea {
+      width: 100%; background: var(--border); border: 1px solid var(--border2);
+      border-radius: 10px; padding: 12px 14px; color: var(--text); font-size: 16px;
+      font-family: var(--font); outline: none; display: block;
+      -webkit-appearance: none; appearance: none;
+    }
+    textarea { min-height: 96px; resize: none; line-height: 1.5; }
+    input:focus, textarea:focus { border-color: var(--purple); }
+    .field { margin-bottom: 18px; }
+    .field-label { font-size: 10px; color: var(--muted2); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; display: block; }
+
+    /* ── Score badge ── */
+    .score-badge {
+      width: 52px; height: 52px; border-radius: 12px; flex-shrink: 0;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .score-num { font-size: 20px; font-weight: 900; line-height: 1; }
+    .score-sub { font-size: 8px; color: var(--muted); letter-spacing: 1px; margin-top: 1px; }
+    .score-badge-lg {
+      width: 88px; height: 88px; border-radius: 18px; margin: 0 auto 16px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .score-num-lg { font-size: 38px; font-weight: 900; line-height: 1; }
+
+    /* ── Progress bar ── */
+    .progress-bar { height: 5px; border-radius: 999px; background: var(--border); margin-top: 8px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 999px; transition: width 0.8s ease; }
+
+    /* ── Section title ── */
+    .section-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+    .section-sub { font-size: 12px; color: var(--muted); margin-bottom: 20px; line-height: 1.5; }
+
+    /* ── Spinner ── */
+    .spinner-wrap { text-align: center; padding: 48px 20px; }
+    .spinner { font-size: 28px; display: inline-block; animation: spin 1s linear infinite; }
+    .spinner-text { font-size: 11px; color: var(--purple); letter-spacing: 2px; margin-top: 12px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Empty state ── */
+    .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+    .empty-icon { font-size: 40px; margin-bottom: 16px; }
+
+    /* ── Topic card ── */
+    .topic-card { background: var(--border); border: 1px solid var(--border2); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+    .topic-title { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+    .topic-why { font-size: 11px; color: var(--muted); line-height: 1.5; margin-bottom: 10px; }
+
+    /* ── Log entry ── */
+    .log-entry { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); align-items: flex-start; }
+    .log-entry:last-child { border-bottom: none; padding-bottom: 0; }
+    .log-pip { flex-shrink: 0; width: 34px; height: 34px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .log-pip-score { font-size: 11px; font-weight: 900; line-height: 1; }
+    .log-pip-sub { font-size: 7px; color: var(--muted); }
+    .log-note { font-size: 13px; color: var(--text); line-height: 1.5; }
+    .log-meta { font-size: 10px; color: var(--muted); margin-top: 3px; }
+
+    /* ── History chip ── */
+    .hist-chip { display: inline-flex; flex-direction: column; background: var(--border); border-radius: 8px; padding: 7px 10px; font-size: 10px; margin: 0 6px 6px 0; }
+
+    /* ── Info box ── */
+    .info-box { background: var(--border); border-radius: 10px; padding: 12px 14px; font-size: 11px; color: var(--muted2); line-height: 1.6; margin-bottom: 16px; }
+
+    /* ── Online indicator ── */
+    .offline-banner { background: #7c3a00; color: #fcd34d; font-size: 11px; text-align: center; padding: 6px; letter-spacing: 1px; }
+
+    /* ── Result scores ── */
+    .score-compare { display: flex; justify-content: center; align-items: center; gap: 20px; margin: 16px 0; }
+    .score-compare-item { text-align: center; }
+    .score-compare-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .score-compare-num { font-size: 36px; font-weight: 900; }
+    .arrow { font-size: 20px; color: var(--border2); }
+
+    /* ── Next focus chip ── */
+    .next-focus { background: var(--border); border-radius: 10px; padding: 12px 14px; font-size: 12px; color: var(--blue); margin: 12px 0; }
+
+    /* ── Skill name row ── */
+    .skill-info { flex: 1; min-width: 0; }
+    .skill-name { font-size: 16px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .skill-meta { font-size: 10px; color: var(--muted); margin-top: 3px; }
+    .skill-actions { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; margin-top: 10px; }
+    
+    /* log panel */
+    .log-panel {
+      border: 1px solid var(--border);
+      border-top: 1px solid var(--border2);
+      border-radius: 0 0 14px 14px;
+      padding: 16px;
+      background: #080d18;
+      margin-bottom: 12px;
+    }
+    .log-panel-title { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 14px; }
+
+    /* ── API key screen ── */
+    .apikey-screen { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 80vh; padding: 24px; text-align: center; }
+    .apikey-icon { font-size: 48px; margin-bottom: 16px; }
+    .apikey-title { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+    .apikey-sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; line-height: 1.6; }
+    .apikey-link { color: var(--blue); font-size: 12px; text-decoration: none; display: block; margin-bottom: 20px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════════════
+// SERVICE WORKER REGISTRATION
+// ════════════════════════════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════
+// DATA LAYER — phone's localStorage, no external storage needed
+// ════════════════════════════════════════════════════════════════════
+const STORAGE_KEY = 'skilledger-v1';
+const API_KEY_STORAGE = 'skilledger-apikey';
+
+function loadSkills() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch { return []; }
+}
+function saveSkills(skills) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(skills));
+}
+function loadApiKey() {
+  return localStorage.getItem(API_KEY_STORAGE) || '';
+}
+function saveApiKey(key) {
+  localStorage.setItem(API_KEY_STORAGE, key.trim());
+}
+
+// ════════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════════
+const LEVEL_LABELS = { 1:'Novice',2:'Beginner',3:'Elementary',4:'Basic',5:'Intermediate',6:'Competent',7:'Proficient',8:'Advanced',9:'Expert',10:'Master' };
+
+function getColor(s) {
+  if (s <= 3) return '#ef4444';
+  if (s <= 5) return '#f97316';
+  if (s <= 7) return '#eab308';
+  if (s <= 8) return '#22c55e';
+  return '#06b6d4';
+}
+
+function fmtDate(iso) {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function parseJSON(raw) {
+  return JSON.parse(raw.replace(/```json|```/g, '').trim());
+}
+
+async function callClaude(prompt, maxTokens = 1000) {
+  const apiKey = loadApiKey();
+  if (!apiKey) throw new Error('NO_API_KEY');
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] })
+  });
+  if (!res.ok) { const e = await res.json(); throw new Error(e.error?.message || 'API error'); }
+  const data = await res.json();
+  return data.content.map(b => b.text || '').join('');
+}
+
+// ════════════════════════════════════════════════════════════════════
+// MINIMAL REACTIVE UI — no build tools, pure vanilla JS
+// ════════════════════════════════════════════════════════════════════
+const root = document.getElementById('root');
+let state = {
+  view: 'dashboard',         // dashboard | add | evaluate | upgrade | balancesheet | apikey
+  skills: loadSkills(),
+  apiKey: loadApiKey(),
+  loading: false,
+  offline: !navigator.onLine,
+  expandedLog: null,
+
+  // add skill
+  newSkillName: '',
+  preassessQuestions: [],
+  preassessAnswers: {},
+  preassessStep: 'name',     // name | questions | result
+  pendingSkill: null,
+  preassessResult: null,
+
+  // evaluate
+  selectedSkill: null,
+  evalInput: '',
+  evalStage: 'input',        // input | questions | result
+  evalQuestions: [],
+  evalAnswers: {},
+  evalResult: null,
+
+  // upgrade
+  upgradeSkill: null,
+  upgradeStage: 'topics',    // topics | quiz | result
+  upgradeTopics: [],
+  selectedTopic: null,
+  upgradeQuestions: [],
+  upgradeAnswers: {},
+  upgradeResult: null,
+};
+
+window.addEventListener('online',  () => { state.offline = false; render(); });
+window.addEventListener('offline', () => { state.offline = true; render(); });
+
+function setState(patch) {
+  Object.assign(state, patch);
+  render();
+}
+
+// Save skills and update state together
+function persistSkills(skills) {
+  saveSkills(skills);
+  setState({ skills });
+}
+
+// ════════════════════════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════════════════════════
+function render() {
+  const html = `
+    ${state.offline ? `<div class="offline-banner">⚠ Offline — AI features unavailable. Your data is safe locally.</div>` : ''}
+    <div class="page" id="page">
+      ${renderPage()}
+    </div>
+    ${renderBottomNav()}
+  `;
+  root.innerHTML = html;
+  attachListeners();
+}
+
+function renderPage() {
+  if (!state.apiKey && state.view !== 'apikey') return renderApiKeyPrompt();
+  switch (state.view) {
+    case 'dashboard':    return renderDashboard();
+    case 'add':          return renderAddSkill();
+    case 'evaluate':     return renderEvaluate();
+    case 'upgrade':      return renderUpgrade();
+    case 'balancesheet': return renderBalanceSheet();
+    case 'apikey':       return renderApiKeyPage();
+    default:             return renderDashboard();
+  }
+}
+
+function renderBottomNav() {
+  const tabs = [
+    { id: 'dashboard',    icon: '📊', label: 'Dashboard' },
+    { id: 'add',          icon: '➕', label: 'Add Skill' },
+    { id: 'balancesheet', icon: '📈', label: 'Progress' },
+    { id: 'apikey',       icon: '⚙️', label: 'Settings' },
+  ];
+  return `<nav class="bottom-nav">
+    ${tabs.map(t => `
+      <button class="nav-item ${state.view === t.id ? 'active' : ''}" data-nav="${t.id}">
+        <span class="nav-icon">${t.icon}</span>${t.label}
+      </button>`).join('')}
+  </nav>`;
+}
+
+// ── API Key Prompt (first run) ─────────────────────────────────────
+function renderApiKeyPrompt() {
+  return `
+  <div class="apikey-screen">
+    <div class="apikey-icon">🔑</div>
+    <div class="apikey-title">API Key Required</div>
+    <div class="apikey-sub">Skill Ledger uses Claude AI for assessments. Enter your Anthropic API key to get started. It's stored only on your device.</div>
+    <a class="apikey-link" href="https://console.anthropic.com" target="_blank">Get a key at console.anthropic.com →</a>
+    ${renderApiKeyPage()}
+  </div>`;
+}
+
+function renderApiKeyPage() {
+  const count = state.skills.length;
+  const totalSessions = state.skills.reduce((acc, sk) => acc + sk.history.length, 0);
+  return `
+  <div>
+    <div class="section-title">API Key</div>
+    <div class="section-sub">Your key is stored locally on your phone. It's never sent anywhere except directly to Anthropic's servers.</div>
+    <div class="field">
+      <label class="field-label">Anthropic API Key</label>
+      <input type="password" id="apikey-input" value="${state.apiKey}" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" />
+    </div>
+    <button class="btn-primary" id="save-apikey">Save Key ✓</button>
+    ${state.apiKey ? `<div style="color:#34d399;font-size:12px;text-align:center;margin-top:4px;margin-bottom:8px;">✓ Key saved</div>` : ''}
+
+    <div style="margin-top:28px;padding-top:24px;border-top:1px solid var(--border);">
+      <div class="section-title">Data & Migration</div>
+      <div class="section-sub">Export your data as a JSON file to back it up or move it to a new phone. Import to restore.</div>
+
+      <div style="background:var(--border);border-radius:12px;padding:14px 16px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:13px;color:var(--text);font-weight:700;">${count} skill${count !== 1 ? 's' : ''}</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">${totalSessions} total session${totalSessions !== 1 ? 's' : ''} logged</div>
+        </div>
+        <div style="font-size:28px;">📦</div>
+      </div>
+
+      <button class="btn-primary" id="btn-export-data" style="background:linear-gradient(135deg,#0f766e,#0369a1);" ${count === 0 ? 'disabled' : ''}>
+        ⬇ Export My Data
+      </button>
+
+      <div style="margin-top:10px;">
+        <label class="field-label" style="margin-bottom:8px;display:block;">⬆ Import Data (from a previous export)</label>
+        <label id="import-label" style="display:flex;align-items:center;justify-content:center;gap:8px;background:rgba(167,139,250,0.1);border:1px dashed rgba(167,139,250,0.35);border-radius:12px;padding:16px;cursor:pointer;font-size:12px;color:var(--purple);letter-spacing:1px;text-transform:uppercase;">
+          📂 Choose JSON File
+          <input type="file" id="import-file" accept=".json,application/json" style="display:none" />
+        </label>
+      </div>
+
+      <div id="import-status" style="margin-top:10px;font-size:12px;text-align:center;min-height:20px;"></div>
+
+      <div style="margin-top:20px;padding:12px 14px;background:var(--border);border-radius:10px;font-size:11px;color:var(--muted);line-height:1.7;">
+        <strong style="color:var(--muted2);">How to migrate to a new phone:</strong><br>
+        1. Tap <em>Export My Data</em> on your old phone → save the JSON file<br>
+        2. Transfer the file (AirDrop, email, WhatsApp, etc.)<br>
+        3. Open Skill Ledger on the new phone, go to Settings<br>
+        4. Tap <em>Import Data</em> and pick the JSON file<br>
+        5. All your skills and history will be restored ✓
+      </div>
+    </div>
+  </div>`;
+}
+
+// ── Dashboard ──────────────────────────────────────────────────────
+function renderDashboard() {
+  const { skills, expandedLog } = state;
+  return `
+  <div class="app-header">
+    <div class="app-title">SKILL LEDGER</div>
+    <div class="app-sub">track · assess · level up</div>
+  </div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+    <span style="font-size:12px;color:var(--muted)">${skills.length} skill${skills.length !== 1 ? 's' : ''} tracked</span>
+    <button class="btn btn-ghost" data-action="goto-add">+ Add Skill</button>
+  </div>
+  ${skills.length === 0 ? `
+    <div class="empty"><div class="empty-icon">📊</div>No skills tracked yet.<br>Tap + Add Skill to begin.</div>
+  ` : skills.map((sk, si) => {
+    const prev = sk.history.length > 1 ? sk.history[sk.history.length - 2].score : null;
+    const delta = prev !== null ? sk.currentScore - prev : null;
+    const logEntries = sk.history.filter(h => h.note && h.note !== 'Initial assessment');
+    const isOpen = expandedLog === sk.id;
+    const col = getColor(sk.currentScore);
+    return `
+    <div style="margin-bottom:12px;">
+      <div class="skill-card" style="border:1px solid ${col}33;border-radius:${isOpen ? '14px 14px 0 0' : '14px'};">
+        <div class="score-badge" style="background:${col}20;border:2px solid ${col};">
+          <span class="score-num" style="color:${col}">${sk.currentScore}</span>
+          <span class="score-sub">/ 10</span>
+        </div>
+        <div class="skill-info">
+          <div class="skill-name">${sk.name}</div>
+          <div class="skill-meta">
+            ${LEVEL_LABELS[sk.currentScore]} · ${sk.history.length} session${sk.history.length !== 1 ? 's' : ''}
+            ${delta !== null ? `<span style="color:${delta > 0 ? '#22c55e' : delta < 0 ? '#ef4444' : 'var(--muted)'}"> ${delta > 0 ? '▲ +' + delta : delta < 0 ? '▼ ' + delta : '─'}</span>` : ''}
+          </div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${sk.currentScore * 10}%;background:linear-gradient(90deg,${col},${getColor(Math.min(sk.currentScore+2,10))})"></div></div>
+          <div class="skill-actions">
+            <button class="btn btn-amber" data-action="toggle-log" data-id="${sk.id}" ${logEntries.length === 0 ? 'disabled' : ''} style="${logEntries.length === 0 ? 'opacity:0.35;cursor:not-allowed' : ''}">
+              ${isOpen ? '▲ Hide' : `📖 Log (${logEntries.length})`}
+            </button>
+            <button class="btn btn-blue" data-action="start-eval" data-idx="${si}">Log</button>
+            <button class="btn btn-green" data-action="start-upgrade" data-idx="${si}">⬆ Upgrade</button>
+          </div>
+        </div>
+      </div>
+      ${isOpen ? `
+      <div class="log-panel" style="border-color:${col}33;">
+        <div class="log-panel-title">📖 Learning Log · ${sk.name}</div>
+        ${logEntries.slice().reverse().map(h => `
+          <div class="log-entry">
+            <div class="log-pip" style="background:${getColor(h.score)}18;border:1px solid ${getColor(h.score)}55;">
+              <span class="log-pip-score" style="color:${getColor(h.score)}">${h.score}</span>
+              <span class="log-pip-sub">/10</span>
+            </div>
+            <div>
+              <div class="log-note">${h.note}</div>
+              <div class="log-meta">${fmtDate(h.date)} · ${LEVEL_LABELS[h.score] || ''}</div>
+            </div>
+          </div>`).join('')}
+      </div>` : ''}
+    </div>`;
+  }).join('')}`;
+}
+
+// ── Add Skill ──────────────────────────────────────────────────────
+function renderAddSkill() {
+  const { preassessStep, pendingSkill, preassessQuestions, preassessAnswers, preassessResult, loading } = state;
+  if (loading) return spinnerHTML('GENERATING...');
+  if (preassessStep === 'name') return `
+    <div class="section-title">Track a New Skill</div>
+    <div class="section-sub">Name a skill you want to start tracking.</div>
+    <div class="field">
+      <label class="field-label">Skill Name</label>
+      <input type="text" id="new-skill-name" value="${state.newSkillName}" placeholder="e.g. Python, Public Speaking..." autocomplete="off" />
+    </div>
+    <button class="btn-primary" id="btn-start-add">Start Pre-Assessment →</button>
+    <button class="btn btn-muted btn-full" data-action="goto-dashboard">Cancel</button>`;
+
+  if (preassessStep === 'questions') return `
+    <div class="section-title">Pre-Assessment</div>
+    <div class="section-sub">Tell me about your experience with <span style="color:var(--purple)">${pendingSkill}</span></div>
+    ${preassessQuestions.map((q, i) => `
+      <div class="field">
+        <label class="field-label">Q${i+1}. ${q}</label>
+        <textarea data-preassess="${i}" placeholder="Your answer...">${preassessAnswers[i] || ''}</textarea>
+      </div>`).join('')}
+    <button class="btn-primary" id="btn-submit-preassess">Get My Score →</button>
+    <button class="btn btn-muted btn-full" data-action="goto-dashboard">Cancel</button>`;
+
+  if (preassessStep === 'result' && preassessResult) {
+    const col = getColor(preassessResult.score);
+    return `
+    <div style="text-align:center;padding:10px 0;">
+      <div style="font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px;">Initial Assessment</div>
+      <div class="score-badge-lg" style="background:${col}20;border:2px solid ${col};">
+        <span class="score-num-lg" style="color:${col}">${preassessResult.score}</span>
+        <span class="score-sub">/ 10</span>
+      </div>
+      <div style="font-size:20px;font-weight:800;color:${col};margin-bottom:10px">${LEVEL_LABELS[preassessResult.score]}</div>
+      <div style="color:var(--muted2);font-size:13px;line-height:1.6;margin-bottom:24px;">${preassessResult.rationale}</div>
+      <button class="btn-primary" id="btn-confirm-add">Add to Tracker ✓</button>
+      <button class="btn btn-muted btn-full" data-action="goto-dashboard">Cancel</button>
+    </div>`;
+  }
+  return spinnerHTML();
+}
+
+// ── Evaluate ───────────────────────────────────────────────────────
+function renderEvaluate() {
+  const { selectedSkill: sk, evalStage, evalQuestions, evalAnswers, evalResult, evalInput, loading } = state;
+  if (!sk) return '';
+  if (loading) return spinnerHTML();
+
+  if (evalStage === 'input') return `
+    <div class="section-title">Log Learning</div>
+    <div class="section-sub">Skill: <span style="color:var(--blue)">${sk.name}</span> · <span style="color:${getColor(sk.currentScore)}">${sk.currentScore}/10</span></div>
+    <div class="field">
+      <label class="field-label">What did you learn or practice?</label>
+      <textarea id="eval-input" placeholder="Describe what you learned, practiced, or built. Be specific!" style="min-height:120px">${evalInput}</textarea>
+    </div>
+    <button class="btn-primary" id="btn-submit-eval-input" ${!evalInput.trim() ? 'disabled' : ''}>Continue →</button>
+    <button class="btn btn-muted btn-full" data-action="goto-dashboard">Cancel</button>`;
+
+  if (evalStage === 'questions') return `
+    <div class="section-title">Quick Evaluation</div>
+    <div class="section-sub">Answer these to assess your updated level</div>
+    ${evalQuestions.map((q, i) => `
+      <div class="field">
+        <label class="field-label">Q${i+1}. ${q}</label>
+        <textarea data-evalans="${i}" placeholder="Your answer...">${evalAnswers[i] || ''}</textarea>
+      </div>`).join('')}
+    <button class="btn-primary" id="btn-submit-eval-answers">Get Updated Score →</button>
+    <button class="btn btn-muted btn-full" data-action="goto-dashboard">Cancel</button>`;
+
+  if (evalStage === 'result' && evalResult) {
+    const delta = evalResult.score - sk.currentScore;
+    return `
+    <div style="text-align:center;padding:10px 0;">
+      <div style="font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;">Updated Score · ${sk.name}</div>
+      <div class="score-compare">
+        <div class="score-compare-item"><div class="score-compare-label">Before</div><div class="score-compare-num" style="color:${getColor(sk.currentScore)}">${sk.currentScore}</div></div>
+        <div class="arrow">→</div>
+        <div class="score-compare-item"><div class="score-compare-label">After</div><div class="score-compare-num" style="color:${getColor(evalResult.score)}">${evalResult.score}</div></div>
+      </div>
+      ${delta !== 0 ? `<div style="font-size:15px;margin-bottom:12px;color:${delta > 0 ? '#22c55e' : '#ef4444'}">${delta > 0 ? '▲ +' + delta + ' improvement!' : '▼ ' + delta}</div>` : ''}
+      <div style="color:var(--muted2);font-size:13px;line-height:1.6;margin-bottom:12px;">${evalResult.rationale}</div>
+      ${evalResult.improvement ? `<div class="next-focus"><span style="color:var(--muted)">Next focus: </span>${evalResult.improvement}</div>` : ''}
+      <button class="btn-primary" id="btn-confirm-eval">Save Progress ✓</button>
+      <button class="btn btn-muted btn-full" data-action="goto-dashboard">Cancel</button>
+    </div>`;
+  }
+  return spinnerHTML();
+}
+
+// ── Upgrade ────────────────────────────────────────────────────────
+function renderUpgrade() {
+  const { upgradeSkill: sk, upgradeStage, upgradeTopics, selectedTopic, upgradeQuestions, upgradeAnswers, upgradeResult, loading } = state;
+  if (!sk) return '';
+  if (loading) return spinnerHTML(upgradeStage === 'topics' ? 'BUILDING UPGRADE PATH...' : 'EVALUATING...');
+
+  if (upgradeStage === 'topics') return `
+    <div class="section-title">Upgrade Path</div>
+    <div class="section-sub">Skill: <span style="color:var(--green)">${sk.name}</span> · <span style="color:${getColor(sk.currentScore)}">${sk.currentScore}/10 · ${LEVEL_LABELS[sk.currentScore]}</span></div>
+    <div class="info-box">📚 Topics tailored to your level and learning history. Pick one you've studied to get quizzed — a solid quiz earns +1 point.</div>
+    ${upgradeTopics.map((t, i) => `
+      <div class="topic-card">
+        <div class="topic-title">${i+1}. ${t.title}</div>
+        <div class="topic-why">${t.why}</div>
+        <button class="btn btn-green" data-action="claim-topic" data-idx="${i}">I Learned This →</button>
+      </div>`).join('')}
+    <button class="btn btn-muted btn-full" data-action="goto-dashboard" style="margin-top:8px">Back to Dashboard</button>`;
+
+  if (upgradeStage === 'quiz') return `
+    <div class="section-title">Quick Quiz</div>
+    <div class="section-sub">Topic: <span style="color:var(--green)">${selectedTopic?.title}</span></div>
+    <div class="info-box">Answer honestly — a correct quiz earns +1 point. Vague answers won't move the needle.</div>
+    ${upgradeQuestions.map((q, i) => `
+      <div class="field">
+        <label class="field-label">Q${i+1}. ${q}</label>
+        <textarea data-upgans="${i}" placeholder="Your answer...">${upgradeAnswers[i] || ''}</textarea>
+      </div>`).join('')}
+    <button class="btn-upgrade" id="btn-submit-upgrade-quiz">Submit Quiz →</button>
+    <button class="btn btn-muted btn-full" data-action="upgrade-back-topics">← Back to Topics</button>`;
+
+  if (upgradeStage === 'result' && upgradeResult) return `
+    <div style="text-align:center;padding:10px 0;">
+      <div style="font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px;">Quiz Result · ${selectedTopic?.title}</div>
+      ${upgradeResult.earned ? `
+        <div style="font-size:40px;margin-bottom:8px">🎯</div>
+        <div style="font-size:20px;font-weight:800;color:var(--green);margin-bottom:8px">+1 Point Earned!</div>
+        <div class="score-compare">
+          <div class="score-compare-item"><div class="score-compare-label">Before</div><div class="score-compare-num" style="color:${getColor(sk.currentScore)}">${sk.currentScore}</div></div>
+          <div class="arrow">→</div>
+          <div class="score-compare-item"><div class="score-compare-label">After</div><div class="score-compare-num" style="color:${getColor(upgradeResult.score)}">${upgradeResult.score}</div></div>
+        </div>` : `
+        <div style="font-size:40px;margin-bottom:8px">📝</div>
+        <div style="font-size:18px;font-weight:800;color:#f97316;margin-bottom:8px">Keep Studying</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:16px;">Score stays at <span style="color:${getColor(sk.currentScore)};font-weight:700">${sk.currentScore}/10</span> — go deeper on this topic and try again.</div>`}
+      <div style="color:var(--muted2);font-size:13px;line-height:1.6;margin-bottom:16px;">${upgradeResult.feedback}</div>
+      <button class="btn-primary" id="btn-confirm-upgrade">Save & Return ✓</button>
+      ${!upgradeResult.earned ? `<button class="btn btn-green btn-full" data-action="upgrade-back-topics" style="margin-top:6px">Try Another Topic</button>` : ''}
+    </div>`;
+
+  return spinnerHTML();
+}
+
+// ── Balance Sheet ──────────────────────────────────────────────────
+function renderBalanceSheet() {
+  const { skills } = state;
+  return `
+  <div style="margin-bottom:20px;">
+    <div class="section-title">Skills Balance Sheet</div>
+    <div class="section-sub">Your full progress overview</div>
+  </div>
+  ${skills.length === 0 ? `<div class="empty"><div class="empty-icon">📈</div>No skills tracked yet.</div>` :
+    skills.map(sk => {
+      const delta = sk.history.length > 1 ? sk.currentScore - sk.history[0].score : 0;
+      const col = getColor(sk.currentScore);
+      return `
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px;">
+          <div>
+            <div style="font-size:17px;font-weight:800;">${sk.name}</div>
+            <div style="font-size:11px;color:var(--muted);margin-top:2px">${LEVEL_LABELS[sk.currentScore]} · ${sk.history.length} session${sk.history.length !== 1 ? 's' : ''}</div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center;flex-shrink:0;">
+            ${delta !== 0 ? `<div style="font-size:13px;color:${delta > 0 ? '#22c55e' : '#ef4444'};font-weight:700">${delta > 0 ? '▲ +' + delta : '▼ ' + delta}</div>` : ''}
+            <div class="score-badge" style="background:${col}20;border:2px solid ${col};">
+              <span class="score-num" style="color:${col}">${sk.currentScore}</span>
+              <span class="score-sub">/ 10</span>
+            </div>
+          </div>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${sk.currentScore*10}%;background:linear-gradient(90deg,${col},${getColor(Math.min(sk.currentScore+2,10))})"></div></div>
+        <div style="margin-top:14px;">
+          <div style="font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">History</div>
+          <div style="display:flex;flex-wrap:wrap;">
+            ${sk.history.map(h => `
+              <div class="hist-chip" style="border:1px solid ${getColor(h.score)}33;">
+                <span style="color:${getColor(h.score)};font-weight:700;font-size:11px">${h.score}/10</span>
+                <span style="color:var(--muted);font-size:9px">${fmtDate(h.date)}</span>
+                ${h.note ? `<span style="color:var(--muted);font-size:9px;max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h.note}</span>` : ''}
+              </div>`).join('')}
+          </div>
+        </div>
+        ${sk.rationale ? `<div style="margin-top:10px;font-size:11px;color:var(--muted);font-style:italic;border-top:1px solid var(--border);padding-top:10px;">${sk.rationale}</div>` : ''}
+      </div>`;
+    }).join('')}`;
+}
+
+function spinnerHTML(text = 'THINKING...') {
+  return `<div class="spinner-wrap"><div class="spinner">⟳</div><div class="spinner-text">${text}</div></div>`;
+}
+
+// ════════════════════════════════════════════════════════════════════
+// EVENT HANDLING
+// ════════════════════════════════════════════════════════════════════
+function attachListeners() {
+  const page = document.getElementById('page');
+  if (!page) return;
+
+  // Bottom nav
+  document.querySelectorAll('[data-nav]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.nav;
+      if (id === 'add') {
+        setState({ view: 'add', newSkillName: '', preassessStep: 'name', preassessQuestions: [], preassessAnswers: {}, preassessResult: null, pendingSkill: null });
+      } else {
+        setState({ view: id });
+      }
+    });
+  });
+
+  // Generic data-action buttons
+  page.querySelectorAll('[data-action]').forEach(btn => {
+    btn.addEventListener('click', () => handleAction(btn.dataset.action, btn.dataset));
+  });
+
+  // API key save
+  const saveKeyBtn = document.getElementById('save-apikey');
+  if (saveKeyBtn) {
+    saveKeyBtn.addEventListener('click', () => {
+      const key = document.getElementById('apikey-input')?.value?.trim();
+      if (!key) return alert('Please enter your API key');
+      saveApiKey(key);
+      setState({ apiKey: key, view: 'dashboard' });
+    });
+  }
+
+  // Live textarea binding — keeps values without losing focus
+  page.querySelectorAll('[data-preassess]').forEach(el => {
+    el.addEventListener('input', () => {
+      state.preassessAnswers[el.dataset.preassess] = el.value;
+    });
+  });
+  page.querySelectorAll('[data-evalans]').forEach(el => {
+    el.addEventListener('input', () => {
+      state.evalAnswers[el.dataset.evalans] = el.value;
+    });
+  });
+  page.querySelectorAll('[data-upgans]').forEach(el => {
+    el.addEventListener('input', () => {
+      state.upgradeAnswers[el.dataset.upgans] = el.value;
+    });
+  });
+
+  const evalInputEl = document.getElementById('eval-input');
+  if (evalInputEl) {
+    evalInputEl.addEventListener('input', () => {
+      state.evalInput = evalInputEl.value;
+      // Enable/disable button live
+      const btn = document.getElementById('btn-submit-eval-input');
+      if (btn) btn.disabled = !evalInputEl.value.trim();
+    });
+  }
+
+  const newSkillEl = document.getElementById('new-skill-name');
+  if (newSkillEl) {
+    newSkillEl.addEventListener('input', () => { state.newSkillName = newSkillEl.value; });
+    newSkillEl.addEventListener('keydown', e => { if (e.key === 'Enter') handleStartAdd(); });
+  }
+
+  const apiKeyEl = document.getElementById('apikey-input');
+  if (apiKeyEl) {
+    apiKeyEl.addEventListener('input', () => { state.apiKey = apiKeyEl.value; });
+  }
+
+  // Form submission buttons
+  const btnStartAdd = document.getElementById('btn-start-add');
+  if (btnStartAdd) btnStartAdd.addEventListener('click', handleStartAdd);
+
+  const btnSubmitPre = document.getElementById('btn-submit-preassess');
+  if (btnSubmitPre) btnSubmitPre.addEventListener('click', handleSubmitPreassess);
+
+  const btnConfirmAdd = document.getElementById('btn-confirm-add');
+  if (btnConfirmAdd) btnConfirmAdd.addEventListener('click', handleConfirmAdd);
+
+  const btnSubmitEvalInput = document.getElementById('btn-submit-eval-input');
+  if (btnSubmitEvalInput) btnSubmitEvalInput.addEventListener('click', handleSubmitEvalInput);
+
+  const btnSubmitEvalAns = document.getElementById('btn-submit-eval-answers');
+  if (btnSubmitEvalAns) btnSubmitEvalAns.addEventListener('click', handleSubmitEvalAnswers);
+
+  const btnConfirmEval = document.getElementById('btn-confirm-eval');
+  if (btnConfirmEval) btnConfirmEval.addEventListener('click', handleConfirmEval);
+
+  const btnSubmitUpgrade = document.getElementById('btn-submit-upgrade-quiz');
+  if (btnSubmitUpgrade) btnSubmitUpgrade.addEventListener('click', handleSubmitUpgradeQuiz);
+
+  const btnExport = document.getElementById('btn-export-data');
+  if (btnExport) btnExport.addEventListener('click', handleExport);
+
+  const importFile = document.getElementById('import-file');
+  if (importFile) importFile.addEventListener('change', handleImport);
+}
+
+function handleAction(action, data) {
+  switch (action) {
+    case 'goto-dashboard': setState({ view: 'dashboard' }); break;
+    case 'goto-add':
+      setState({ view: 'add', newSkillName: '', preassessStep: 'name', preassessQuestions: [], preassessAnswers: {}, preassessResult: null, pendingSkill: null });
+      break;
+    case 'toggle-log': {
+      const id = parseInt(data.id);
+      setState({ expandedLog: state.expandedLog === id ? null : id });
+      break;
+    }
+    case 'start-eval': {
+      const sk = state.skills[parseInt(data.idx)];
+      setState({ view: 'evaluate', selectedSkill: sk, evalInput: '', evalStage: 'input', evalQuestions: [], evalAnswers: {}, evalResult: null });
+      break;
+    }
+    case 'start-upgrade': {
+      const sk = state.skills[parseInt(data.idx)];
+      startUpgrade(sk);
+      break;
+    }
+    case 'claim-topic': {
+      const topic = state.upgradeTopics[parseInt(data.idx)];
+      claimTopic(topic);
+      break;
+    }
+    case 'upgrade-back-topics':
+      setState({ upgradeStage: 'topics', upgradeAnswers: {} });
+      break;
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// ACTION HANDLERS (async)
+// ════════════════════════════════════════════════════════════════════
+async function handleStartAdd() {
+  const name = state.newSkillName.trim();
+  if (!name) return alert('Please enter a skill name');
+  setState({ loading: true });
+  try {
+    const raw = await callClaude(`You are a skill assessor. The user wants to track the skill: "${name}".
+Generate exactly 3 short pre-assessment questions to gauge their current level.
+Respond ONLY with a JSON array of strings, no markdown, no preamble.
+Example: ["Question 1?","Question 2?","Question 3?"]`);
+    setState({ loading: false, preassessQuestions: parseJSON(raw), pendingSkill: name, preassessStep: 'questions', preassessAnswers: {} });
+  } catch (e) { setState({ loading: false }); alert('Error: ' + e.message); }
+}
+
+async function handleSubmitPreassess() {
+  const { preassessQuestions, preassessAnswers, pendingSkill } = state;
+  const qa = preassessQuestions.map((q, i) => `Q: ${q}\nA: ${preassessAnswers[i] || '(no answer)'}`).join('\n\n');
+  setState({ loading: true });
+  try {
+    const raw = await callClaude(`You are a skill assessor. Skill: "${pendingSkill}".
+Pre-assessment Q&A:\n${qa}\n\nBased on these answers, assign an initial skill score from 1 to 10.
+Respond ONLY with JSON: {"score": <number>, "rationale": "<1-2 sentences explaining the score>"}
+No markdown, no preamble.`);
+    setState({ loading: false, preassessResult: parseJSON(raw), preassessStep: 'result' });
+  } catch (e) { setState({ loading: false }); alert('Error: ' + e.message); }
+}
+
+function handleConfirmAdd() {
+  const { pendingSkill, preassessResult, skills } = state;
+  const now = new Date().toISOString();
+  const updated = [...skills, { id: Date.now(), name: pendingSkill, history: [{ score: preassessResult.score, date: now, note: 'Initial assessment' }], currentScore: preassessResult.score, rationale: preassessResult.rationale }];
+  persistSkills(updated);
+  setState({ view: 'dashboard', newSkillName: '', pendingSkill: null, preassessResult: null, preassessQuestions: [], preassessAnswers: {}, preassessStep: 'name' });
+}
+
+async function handleSubmitEvalInput() {
+  const { selectedSkill: sk, evalInput } = state;
+  if (!evalInput.trim()) return;
+  setState({ loading: true });
+  try {
+    const raw = await callClaude(`You are a skill evaluator. The user is learning "${sk.name}" and has shared what they learned:
+"${evalInput}"\n\nTheir current skill score is ${sk.currentScore}/10.
+Generate exactly 3 targeted questions to evaluate their new understanding.
+Respond ONLY with a JSON array of strings, no markdown.
+Example: ["Question 1?","Question 2?","Question 3?"]`);
+    setState({ loading: false, evalQuestions: parseJSON(raw), evalStage: 'questions', evalAnswers: {} });
+  } catch (e) { setState({ loading: false }); alert('Error: ' + e.message); }
+}
+
+async function handleSubmitEvalAnswers() {
+  const { selectedSkill: sk, evalInput, evalQuestions, evalAnswers } = state;
+  const qa = evalQuestions.map((q, i) => `Q: ${q}\nA: ${evalAnswers[i] || '(no answer)'}`).join('\n\n');
+  setState({ loading: true });
+  try {
+    const raw = await callClaude(`You are a skill evaluator. Skill: "${sk.name}". Current score: ${sk.currentScore}/10.
+What they learned: "${evalInput}"\nFollow-up Q&A:\n${qa}
+
+Assign a new skill score from 1 to 10. Be measured — only increase by 1-2 points for solid learning.
+Respond ONLY with JSON: {"score": <number>, "rationale": "<2 sentences>", "improvement": "<1 sentence on what to focus on next>"}
+No markdown, no preamble.`);
+    setState({ loading: false, evalResult: parseJSON(raw), evalStage: 'result' });
+  } catch (e) { setState({ loading: false }); alert('Error: ' + e.message); }
+}
+
+function handleConfirmEval() {
+  const { skills, selectedSkill: sk, evalResult, evalInput } = state;
+  const now = new Date().toISOString();
+  const updated = skills.map(s => s.id !== sk.id ? s : { ...s, currentScore: evalResult.score, rationale: evalResult.rationale, history: [...s.history, { score: evalResult.score, date: now, note: evalInput.slice(0, 80) }] });
+  persistSkills(updated);
+  setState({ view: 'dashboard' });
+}
+
+async function startUpgrade(sk) {
+  setState({ view: 'upgrade', upgradeSkill: sk, upgradeStage: 'topics', upgradeTopics: [], selectedTopic: null, upgradeQuestions: [], upgradeAnswers: {}, upgradeResult: null, loading: true });
+  try {
+    const histCtx = sk.history.filter(h => h.note && h.note !== 'Initial assessment').map(h => `- ${h.note} (score: ${h.score}/10)`).join('\n') || 'No prior learning logged.';
+    const raw = await callClaude(`You are a learning coach. The user is trying to level up their skill in: "${sk.name}".
+Current score: ${sk.currentScore}/10 (${LEVEL_LABELS[sk.currentScore]}).
+What they have already studied:\n${histCtx}
+
+Suggest exactly 4 specific topics or micro-skills they should learn NEXT to improve from their current level.
+Make topics concrete and actionable.
+Each topic should have a title and a 1-sentence description of why it matters at their level.
+Respond ONLY with a JSON array, no markdown:
+[{"title":"Topic name","why":"Why this matters at their level"},...]`, 1200);
+    setState({ loading: false, upgradeTopics: parseJSON(raw) });
+  } catch (e) { setState({ loading: false, view: 'dashboard' }); alert('Error: ' + e.message); }
+}
+
+async function claimTopic(topic) {
+  setState({ selectedTopic: topic, upgradeStage: 'quiz', upgradeAnswers: {}, loading: true });
+  try {
+    const raw = await callClaude(`You are a skill evaluator. The user claims they have learned: "${topic.title}" as part of improving their "${state.upgradeSkill.name}" skill.
+Their current score is ${state.upgradeSkill.currentScore}/10.
+Generate exactly 3 concise quiz questions to verify their understanding of "${topic.title}".
+Questions should be specific, not trivial — test real comprehension.
+Respond ONLY with a JSON array of strings, no markdown.
+Example: ["Question 1?","Question 2?","Question 3?"]`);
+    setState({ loading: false, upgradeQuestions: parseJSON(raw) });
+  } catch (e) { setState({ loading: false, upgradeStage: 'topics' }); alert('Error: ' + e.message); }
+}
+
+async function handleSubmitUpgradeQuiz() {
+  const { upgradeSkill: sk, selectedTopic, upgradeQuestions, upgradeAnswers } = state;
+  const qa = upgradeQuestions.map((q, i) => `Q: ${q}\nA: ${upgradeAnswers[i] || '(no answer)'}`).join('\n\n');
+  setState({ loading: true });
+  try {
+    const raw = await callClaude(`You are a strict but fair skill evaluator. The user is learning "${sk.name}" and just studied: "${selectedTopic.title}".
+Current skill score: ${sk.currentScore}/10.
+Quiz Q&A:\n${qa}
+
+Rules:
+- ONLY increase by 0 or +1 point. No more.
+- Give +1 only if answers demonstrate genuine understanding.
+- Give +0 if answers are vague, incomplete, or wrong.
+- Score cannot exceed 10.
+
+Respond ONLY with JSON:
+{"score": <integer, max ${Math.min(sk.currentScore + 1, 10)}>, "feedback": "<2 sentences evaluating their answers>", "earned": <true if score went up, false if not>}
+No markdown, no preamble.`, 800);
+    let result = parseJSON(raw);
+    result.score = Math.min(result.score, sk.currentScore + 1, 10);
+    setState({ loading: false, upgradeResult: result, upgradeStage: 'result' });
+  } catch (e) { setState({ loading: false }); alert('Error: ' + e.message); }
+}
+
+function handleConfirmUpgrade() {
+  const { skills, upgradeSkill: sk, upgradeResult, selectedTopic } = state;
+  const now = new Date().toISOString();
+  const newScore = upgradeResult.score;
+  const updated = skills.map(s => s.id !== sk.id ? s : {
+    ...s, currentScore: newScore, rationale: upgradeResult.feedback,
+    history: newScore > sk.currentScore ? [...s.history, { score: newScore, date: now, note: `Upgrade: ${selectedTopic.title}` }] : s.history,
+  });
+  persistSkills(updated);
+  setState({ view: 'dashboard' });
+}
+
+// ════════════════════════════════════════════════════════════════════
+// EXPORT / IMPORT
+// ════════════════════════════════════════════════════════════════════
+function handleExport() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    version: 1,
+    skills: state.skills,
+  };
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const date = new Date().toISOString().slice(0, 10);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `skilledger-backup-${date}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function handleImport(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const status = document.getElementById('import-status');
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      // Accept either {version:1, skills:[...]} or a raw array
+      const incoming = Array.isArray(parsed) ? parsed : parsed.skills;
+      if (!Array.isArray(incoming)) throw new Error('Invalid format');
+
+      // Merge: keep existing skills, add any new ones by id
+      const existingIds = new Set(state.skills.map(s => s.id));
+      const newSkills = incoming.filter(s => !existingIds.has(s.id));
+      const merged = [...state.skills, ...newSkills];
+
+      persistSkills(merged);
+      if (status) status.innerHTML = `<span style="color:#34d399">✓ Imported ${incoming.length} skill${incoming.length !== 1 ? 's' : ''} (${newSkills.length} new, ${incoming.length - newSkills.length} already present)</span>`;
+      // Reset file input so same file can be re-selected if needed
+      e.target.value = '';
+    } catch (err) {
+      if (status) status.innerHTML = `<span style="color:#ef4444">✗ Invalid file — make sure it's a Skill Ledger export</span>`;
+    }
+  };
+  reader.readAsText(file);
+}
+
+// ════════════════════════════════════════════════════════════════════
+// BOOT
+// ════════════════════════════════════════════════════════════════════
+render();
+</script>
+</body>
+</html>
